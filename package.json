@@ -1,0 +1,25 @@
+{
+  "name": "schach-trainer",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "node scripts/copy-engine.js && vite",
+    "build": "node scripts/copy-engine.js && vite build && node scripts/postbuild.js",
+    "preview": "vite preview",
+    "icons": "node scripts/make-icons.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "chessground": "^9.2.1",
+    "stockfish": "^19.0.2"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  },
+  "type": "module"
+}

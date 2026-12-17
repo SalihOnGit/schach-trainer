@@ -1,0 +1,146 @@
+// Puzzles aus meinen Fehlern: Zug auf dem Brett spielen, Lösung auf Klick, Spaced Repetition, Filter, Trefferquote.
+import { Chess } from 'chess.js';
+import { h, fmtDate, emptyState, setChildren } from '../ui/dom.js';
+import { createBoard } from '../ui/board.js';
+import { meter } from '../ui/charts.js';
+import { getPuzzles, savePuzzle } from '../data/repo.js';
+import { review, isDue, nextLabel } from '../puzzles/srs.js';
+import { CATEGORIES, GROUPS } from '../analysis/categories.js';
+import { germanMove } from '../analysis/notation.js';
+import { myPawns } from '../analysis/evals.js';
+import { getEngine } from '../engine/browserEngine.js';
+
+let filter = 'all';
+
+export async function render(root) {
+  let board = null;
+  const draw = async () => {
+    if (board) { board.destroy(); board = null; }
+    const all = await getPuzzles();
+    if (!all.length) {
+      setChildren(root, h('div.page-head', h('h2', 'Puzzles')),
+        emptyState('Noch keine Puzzles', 'Jede Stellung vor einem groben Fehler oder einer verpassten Chance wird automatisch ein Puzzle. Dazu müssen erst Partien analysiert werden.'));
+      return;
+    }
+    const tagsPresent = [...new Set(all.flatMap((p) => p.tags))].filter((t) => CATEGORIES[t]);
+    const matches = (p) => filter === 'all' || p.tags.includes(filter);
+    const pool = all.filter(matches);
+    const due = pool.filter((p) => isDue(p.card)).sort((a, b) => a.card.due - b.card.due);
+    const chips = h('div.chips.scroll',
+      h(`button.chip${filter === 'all' ? '.active' : ''}`, { onclick: () => { filter = 'all'; draw(); } }, `Alle (${all.length})`),
+      tagsPresent.map((t) => h(`button.chip${filter === t ? '.active' : ''}`, { onclick: () => { filter = t; draw(); } },
+        `${CATEGORIES[t].label} (${all.filter((p) => p.tags.includes(t)).length})`)));
+    const playArea = h('div');
+    setChildren(root, 
+      h('div.page-head', h('h2', 'Puzzles'), h('span.muted', `${due.length} fällig`)),
+      chips, playArea, statsCard(all));
+    if (!due.length) {
+      const next = pool.sort((a, b) => a.card.due - b.card.due)[0];
+      playArea.appendChild(h('div.card', h('h3', 'Alles erledigt'), h('p', next ? `Das nächste Puzzle ist ${nextLabel(next.card)} fällig.` : 'Keine Puzzles in diesem Filter.'),
+        next ? h('button.btn.ghost', { onclick: () => { board = play(playArea, next, draw); } }, 'Trotzdem eins üben') : null));
+      return;
+    }
+    board = play(playArea, due[0], draw);
+  };
+  await draw();
+  return () => { if (board) board.destroy(); };
+}
+
+function play(container, pz, onDone) {
+  const myColor = new Chess(pz.fen).turn();
+  let attempts = 0;
+  let recorded = false;
+  let solved = false;
+  const status = h('div.puzzle-status', h('strong', `Du bist am Zug (${myColor === 'w' ? 'Weiß' : 'Schwarz'}).`), ' Finde den besten Zug.');
+  const feedback = h('div.puzzle-feedback');
+  const nextBtn = h('button.btn', { hidden: true, onclick: () => onDone() }, 'Nächstes Puzzle');
+  const solBtn = h('button.btn.ghost', { onclick: () => showSolution() }, 'Lösung zeigen');
+
+  const record = async (ok, hinted = false) => {
+    if (recorded) return;
+    recorded = true;
+    pz.card = review(pz.card, ok, Date.now(), hinted);
+    await savePuzzle(pz);
+  };
+
+  const board = createBoard({ fen: pz.fen, orientation: myColor, onMove: (from, to) => onMove(from, to) });
+
+  async function onMove(from, to) {
+    if (solved) return;
+    const c = new Chess(pz.fen);
+    const before = new Chess(pz.fen);
+    const promo = pz.solution.slice(0, 4) === from + to && pz.solution[4] ? pz.solution[4] : 'q';
+    let m;
+    try { m = c.move({ from, to, promotion: promo }); } catch { m = null; }
+    if (!m) return;
+    attempts++;
+    const uci = m.from + m.to + (m.promotion || '');
+    setChildren(feedback, h('span.muted', 'Prüfe ...'));
+    let ok = uci === pz.solution || (pz.mateIn === 1 && c.isCheckmate());
+    if (!ok) ok = await engineAccepts(pz, c.fen());
+    if (ok) {
+      solved = true;
+      await record(attempts === 1);
+      board.update({ fen: c.fen(), lastMove: [m.from, m.to], onMove: null, arrows: [{ uci: pz.solution, kind: 'best' }] });
+      setChildren(feedback, h('div.ok', `✓ Richtig: ${germanMove(m, before)}.`),
+        pz.line.length > 1 ? h('p.muted.small', `Variante: ${pz.line.slice(0, 5).join(', ')}.`) : null,
+        h('p.muted.small', `Nächste Wiederholung ${nextLabel(pz.card)}.`));
+      nextBtn.hidden = false;
+      solBtn.hidden = true;
+    } else {
+      await record(false);
+      setChildren(feedback, h('div.bad', `✗ ${germanMove(m, before)} ist nicht die Lösung.`), h('p.muted.small', 'Versuch es nochmal oder lass dir die Lösung zeigen. Das Puzzle kommt bald wieder.'));
+      setTimeout(() => board.update({ fen: pz.fen, arrows: [] }), 600);
+    }
+  }
+
+  async function showSolution() {
+    await record(false, true);
+    solved = true;
+    board.update({ fen: pz.fen, onMove: null, arrows: [{ uci: pz.solution, kind: 'best' }] });
+    setChildren(feedback, 
+      h('div.sol', `Lösung: ${pz.solutionText} (${pz.bestEval}).`),
+      pz.line.length > 1 ? h('p.muted.small', `Variante: ${pz.line.slice(0, 5).join(', ')}.`) : null,
+      h('p.muted.small', `In der Partie gespielt: ${pz.playedText}. Das Puzzle kommt ${nextLabel(pz.card)} wieder.`));
+    nextBtn.hidden = false;
+    solBtn.hidden = true;
+  }
+
+  setChildren(container, h('section.card.puzzle',
+    h('div.row.wrap', pz.tags.map((t) => h('span.cat', { style: { borderColor: GROUPS[CATEGORIES[t].group].color } }, CATEGORIES[t].label))),
+    h('div.muted.small', `Aus der Partie gegen ${pz.opp} vom ${fmtDate(pz.date)} · Wiederholung ${pz.card.reps + 1}`),
+    board.el, status, feedback,
+    h('div.row', solBtn, nextBtn)));
+  return board;
+}
+
+/** Alternative Züge gelten als richtig, wenn sie fast so gut sind wie die Lösung. */
+async function engineAccepts(pz, fenAfter) {
+  try {
+    const engine = await Promise.race([getEngine(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
+    const me = new Chess(pz.fen).turn();
+    const after = await Promise.race([engine.analyze(fenAfter, { depth: 14, movetime: 1500 }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]);
+    const best = await engine.analyze(pz.fen, { depth: 14, movetime: 1500 });
+    return myPawns(after, me) >= myPawns(best, me) - 0.3 && myPawns(after, me) > 0.5;
+  } catch {
+    return false;
+  }
+}
+
+function statsCard(all) {
+  const byTag = {};
+  for (const p of all) for (const t of p.tags) {
+    const s = (byTag[t] = byTag[t] || { ok: 0, n: 0, puzzles: 0 });
+    s.puzzles++;
+    s.ok += p.card.correct;
+    s.n += p.card.correct + p.card.wrong;
+  }
+  const rows = Object.entries(byTag).filter(([t]) => CATEGORIES[t]).sort((a, b) => b[1].puzzles - a[1].puzzles);
+  return h('section.card',
+    h('h3', 'Trefferquote pro Kategorie'),
+    rows.map(([t, s]) => h('div.rate-row',
+      h('div.row.space', h('span', h('span.dot', { style: { background: GROUPS[CATEGORIES[t].group].color } }), CATEGORIES[t].label),
+        h('strong', s.n ? `${Math.round((s.ok / s.n) * 100)} %` : 'noch offen')),
+      meter(s.n ? s.ok / s.n : 0, 1, GROUPS[CATEGORIES[t].group].color),
+      h('div.muted.small', `${s.puzzles} ${s.puzzles === 1 ? 'Puzzle' : 'Puzzles'}, ${s.n} ${s.n === 1 ? 'Versuch' : 'Versuche'}`))));
+}
