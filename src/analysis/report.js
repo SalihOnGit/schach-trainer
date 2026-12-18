@@ -9,7 +9,7 @@ import { CATEGORIES } from './categories.js';
 import { tagSentence, betterSentence, questionSentence } from './explain.js';
 import { checkRepertoire } from './repertoire.js';
 
-export const REPORT_VERSION = 5;
+export const REPORT_VERSION = 6;
 
 const REASONS = {
   checkmated: 'Matt', resigned: 'Aufgabe', timeout: 'Zeitüberschreitung', abandoned: 'Partie verlassen',
@@ -75,7 +75,7 @@ export function buildReport(game, raw) {
 
   const verdict = buildVerdict(game, series, evals, pg);
   const moments = pickMoments(errors, plies, fens, evalTexts, my);
-  const repertoire = checkRepertoire(moves, my, losses, evalTexts);
+  const repertoire = checkRepertoire(moves, my, losses, evalTexts, evals.map((e) => e && e.best), series);
   const puzzles = errors
     .filter((e) => e.grob || e.tags.some((t) => CATEGORIES[t].group === 'chance'))
     .filter((e) => evals[e.ply] && evals[e.ply].best)
@@ -107,7 +107,12 @@ export function buildReport(game, raw) {
     critSum, calmSum,
     luckyWin: verdict.luckyWin,
     finalEval: verdict.finalText,
-    repertoireDeviation: repertoire && repertoire.deviated ? { moveNo: repertoire.moveNo, harmful: repertoire.harmful } : null,
+    repertoireDeviation: repertoire && repertoire.harmful ? { moveNo: repertoire.moveNo, harmful: true } : null,
+    opening: repertoire ? {
+      planId: repertoire.planId,
+      adjustments: repertoire.adjustments,
+      evalAt10: series.length > 1 ? series[Math.min(20, series.length - 1)] : null,
+    } : null,
   };
 
   return {

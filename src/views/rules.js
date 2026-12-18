@@ -2,7 +2,7 @@
 import { h, setChildren } from '../ui/dom.js';
 import { getGames } from '../data/repo.js';
 import { todayStatus, MAX_GAMES_PER_DAY } from '../analysis/stats.js';
-import { PLANS } from '../analysis/repertoire.js';
+import { PLAN_OVERVIEW } from '../analysis/repertoire.js';
 
 export const RULES = [
   { n: 1, title: 'Zielfeld-Blick vor jedem Zug', text: 'Bauern? Springer? Diagonalen? Linien? Wenn das Feld angegriffen und nicht gedeckt ist: anderer Zug.' },
@@ -33,6 +33,6 @@ export async function render(root) {
       h('p.muted.small', `Heute gespielt: ${st.count} von maximal ${MAX_GAMES_PER_DAY} Partien.`)),
     h('section.card',
       h('h3', 'Repertoire'),
-      Object.values(PLANS).map((p) => h('div.plan', h('strong', p.title), h('p', p.text)))),
+      PLAN_OVERVIEW.map((p) => h('div.plan', h('strong', p.title), h('p', p.text)))),
   );
 }

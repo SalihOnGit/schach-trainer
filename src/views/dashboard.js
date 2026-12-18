@@ -6,6 +6,7 @@ import { todayStatus, annotateTilt, tiltStats, errorBlocks, trend, tenGameReview
 import { GROUPS, GROUP_ORDER, CATEGORIES } from '../analysis/categories.js';
 import { on, emit } from '../app.js';
 import { queue } from '../engine/queue.js';
+import { PLANS, PLAN_ORDER } from '../analysis/repertoire.js';
 
 const TC_LABEL = { rapid: 'Schnellschach', blitz: 'Blitz', bullet: 'Bullet', daily: 'Fernschach' };
 const num = (v, d = 1) => (v == null ? '–' : v.toFixed(d).replace('.', ','));
@@ -193,12 +194,28 @@ function timeCard(items) {
 }
 
 function repertoireCard(items) {
-  const dev = items.filter((i) => i.summary.repertoireDeviation);
-  const harmful = dev.filter((i) => i.summary.repertoireDeviation.harmful);
+  const harmful = items.filter((i) => i.summary.repertoireDeviation);
+  const rows = PLAN_ORDER.map((id) => {
+    const xs = items.filter((i) => i.summary.opening && i.summary.opening.planId === id);
+    if (!xs.length) return null;
+    const pts = xs.reduce((s, i) => s + (i.game.result === 'win' ? 1 : i.game.result === 'draw' ? 0.5 : 0), 0);
+    const ev = xs.map((i) => i.summary.opening.evalAt10).filter((v) => v != null);
+    const avg = ev.length ? ev.reduce((a, b) => a + b, 0) / ev.length : null;
+    return h('tr',
+      h('td', PLANS[id].title),
+      h('td.num', String(xs.length)),
+      h('td.num', `${Math.round((100 * pts) / xs.length)} %`),
+      h(`td.num${avg != null && avg < -0.5 ? '.bad-text' : avg != null && avg > 0.5 ? '.good-text' : ''}`, avg == null ? '–' : `${avg > 0 ? '+' : avg < 0 ? '−' : ''}${num(Math.abs(avg))}`));
+  }).filter(Boolean);
   return h('section.card.compact',
-    h('h3', 'Repertoire'),
-    h('p', `In ${dev.length} von ${items.length} Partien bist du von deinem Plan abgewichen, ${harmful.length}× hat es geschadet (Verlust ab 0,5).`),
-    h('p.muted.small', 'Details zur ersten Abweichung stehen in jeder Partie-Analyse.'),
+    h('h3', 'Eröffnungen'),
+    h('p', harmful.length
+      ? `In ${harmful.length} von ${items.length} Partien hat dich eine Abweichung vom Plan Bewertung gekostet (Verlust ab 0,5, obwohl ein Planzug am besten war).`
+      : `In ${items.length} Partien hat dich keine Abweichung vom Plan etwas gekostet.`),
+    rows.length ? h('table.openings',
+      h('thead', h('tr', h('th', 'Eröffnung'), h('th.num', 'Partien'), h('th.num', 'Punkte'), h('th.num', 'Nach Zug 10'))),
+      h('tbody', rows)) : null,
+    h('p.muted.small', 'Nach Zug 10 = durchschnittliche Bewertung aus deiner Sicht. Plus heißt: Die Eröffnung lief gut, verloren wird später.'),
   );
 }
 

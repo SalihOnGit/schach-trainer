@@ -26,7 +26,7 @@ for (const g of games) {
   results.push({ game: g, raw });
   console.log(`\n=== ${new Date(g.endTime).toISOString().slice(0, 16)} ${g.myColor === 'w' ? 'Weiß' : 'Schwarz'} gegen ${g.opp.name} ${g.result} (${g.plyCount} Halbzüge, ${((Date.now() - t) / 1000).toFixed(0)} s)`);
   console.log('Urteil:', rep.verdict.text, rep.verdict.endText);
-  console.log('Repertoire:', rep.repertoire.deviated ? `Abweichung Zug ${rep.repertoire.moveNo}: ${rep.repertoire.played} statt ${rep.repertoire.expected.join(' oder ')} (${rep.repertoire.evalBefore} → ${rep.repertoire.evalAfter})` : 'im Plan');
+  console.log('Repertoire:', rep.repertoire.harmful ? `Schädliche Abweichung Zug ${rep.repertoire.moveNo}: ${rep.repertoire.played} statt ${rep.repertoire.expected.join(' oder ')} (${rep.repertoire.evalBefore} → ${rep.repertoire.evalAfter})` : `ok (${rep.repertoire.adjustments} harmlose Abweichungen, ${rep.repertoire.filled}/${rep.repertoire.total} Planzüge)`);
   console.log('Zeit kritisch/ruhig:', rep.summary.critTime?.toFixed(1), '/', rep.summary.calmTime?.toFixed(1), 'schnell-kritisch:', rep.summary.fastCritical);
   for (const e of rep.errors) {
     console.log(` - ${e.moveLabel} Verlust ${e.loss.toFixed(1)} [${e.tags.map((x) => CATEGORIES[x].label).join(' | ')}] ${e.seconds ?? '?'}s`);

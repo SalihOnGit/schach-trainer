@@ -107,15 +107,16 @@ function evalCard(rep, replay) {
 
 function repertoireCard(r, replay) {
   const card = h('section.card.compact', h('h3', 'Repertoire'), h('div.muted.small', `${r.planTitle}: ${r.planText}`));
-  if (!r.deviated) {
-    card.appendChild(h('p.good-text', '✓ Du bist bei deinem Plan geblieben.'));
+  if (!r.harmful) {
+    const n = r.adjustments || 0;
+    card.appendChild(h('p.good-text', n
+      ? `✓ Keine schädliche Abweichung. Du hast ${n === 1 ? 'einmal' : `${n}×`} anders gezogen als im Plan, das hat aber nichts gekostet. Der Plan ist ein Leitfaden, kein Zwang.`
+      : '✓ Du bist bei deinem Plan geblieben.'));
     return card;
   }
   card.append(
-    h('p', `Erste Abweichung in Zug ${r.moveNo}: Du hast ${r.played} gespielt. Im Plan war ${r.expected.join(' oder ')}.`),
-    h(`p.${r.harmful ? 'bad-text' : 'muted'}`, r.harmful
-      ? `Das hat geschadet: Bewertung von ${r.evalBefore} auf ${r.evalAfter}.`
-      : `Hat nicht geschadet (Bewertung ${r.evalBefore} auf ${r.evalAfter}).`),
+    h('p', `Zug ${r.moveNo}: Du hast ${r.played} gespielt. Besser war der Planzug ${r.bestText}.`),
+    h('p.bad-text', `Das hat geschadet: Bewertung von ${r.evalBefore} auf ${r.evalAfter}.`),
     h('button.btn.small.ghost', { onclick: () => replay.goto(r.ply, true) }, 'Stellung zeigen'),
   );
   return card;
