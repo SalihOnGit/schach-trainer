@@ -10,8 +10,8 @@ Persönliche Trainings-App für Chess.com-Partien. Lädt deine Partien automatis
 - **Eröffnungen:** Punkte und Bewertung nach Zug 10 pro Eröffnung auf der Übersicht.
 - **Partie-Analyse:** Urteil, Bewertungskurve, Repertoire-Check (meldet nur Abweichungen, die Bewertung gekostet haben, obwohl ein Planzug am besten war), 3 bis 5 entscheidende Momente mit Pfeilen (grün = bester Zug, rot = dein Zug, gelb = Drohung), Tabelle der kritischen Züge, ganze Partie durchklicken.
 - **Übersicht:** Rating-Verlauf, Fehler in 10er-Blöcken mit Trend, Hauptziel „unter 1 hingestellte Figur pro Partie“, Rückblick alle 10 Partien mit Fokus-Vorschlag, Bedenkzeit kritisch gegen ruhig, Tilt-Statistik.
-- **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote.
-- **Warnungen:** 2 Niederlagen in Folge, Spielen nach 23 Uhr, Anzahl Partien heute (Ziel höchstens 2).
+- **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote. Filter „Frühe Matts“ mit deinen Matt-Fehlern aus den ersten 15 Zügen und 12 festen Matt-Mustern (Matt finden und Matt verhindern).
+- **Warnungen:** 2 Niederlagen in Folge, Spielen nach 23 Uhr, Anzahl Partien heute (Ziel einstellbar, Standard höchstens 5).
 
 ## Aufs iPhone bringen (ohne eigenen Server)
 

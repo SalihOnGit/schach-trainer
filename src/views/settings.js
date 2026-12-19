@@ -24,6 +24,7 @@ export async function render(root) {
   const movetime = h('select', [0, 3000, 6000, 10000, 20000].map((v) => h('option', { value: v, selected: s.movetime === v }, v ? `${v / 1000} Sekunden` : 'keine Grenze')));
   const maxGames = h('select', [0, 20, 50, 100, 200].map((v) => h('option', { value: v, selected: s.maxGames === v }, v ? `neueste ${v}` : 'alle')));
   const autoAnalyze = h('input', { type: 'checkbox', checked: s.autoAnalyze });
+  const dailyLimit = h('select', [3, 4, 5, 6, 8, 10, 0].map((v) => h('option', { value: v, selected: s.dailyLimit === v }, v ? `höchstens ${v}` : 'kein Limit')));
   const proxy = h('input', { type: 'url', value: s.proxy, placeholder: 'leer lassen (direkt)', autocapitalize: 'off' });
   const connStatus = h('p.small');
 
@@ -33,7 +34,7 @@ export async function render(root) {
     if (newName !== s.username) await db.setMeta('months', {});
     Object.assign(s, await saveSettings({
       username: newName || s.username, timeClasses: tcs.length ? tcs : ['rapid'], depth: +depth.value,
-      movetime: +movetime.value, maxGames: +maxGames.value, autoAnalyze: autoAnalyze.checked, proxy: proxy.value.trim(),
+      movetime: +movetime.value, maxGames: +maxGames.value, dailyLimit: +dailyLimit.value, autoAnalyze: autoAnalyze.checked, proxy: proxy.value.trim(),
     }));
     toast('Gespeichert');
     emit('games-changed', {});
@@ -73,6 +74,8 @@ export async function render(root) {
       h('h3', 'Chess.com'),
       h('label.field', h('span', 'Benutzername'), username),
       h('div.field', h('span', 'Partien in Auswertung'), h('div.checks', tcBoxes)),
+      h('label.field', h('span', 'Partien pro Tag'), dailyLimit),
+      h('p.muted.small', 'Die Regel nach 2 Niederlagen in Folge gilt unabhängig davon.'),
       h('label.field', h('span', 'Proxy-Adresse (nur falls nötig)'), proxy),
       h('div.row',
         h('button.btn.ghost.small', { onclick: async () => {

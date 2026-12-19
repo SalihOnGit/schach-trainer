@@ -2,7 +2,7 @@
 import { CATEGORIES, GROUPS, GROUP_ORDER, ADVICE } from './categories.js';
 
 export const LATE_HOUR = 23;
-export const MAX_GAMES_PER_DAY = 2;
+export const DEFAULT_DAILY_LIMIT = 5; // Standard für "höchstens N Partien pro Tag" (in den Einstellungen änderbar, 0 = kein Limit)
 
 export function dayKey(ms) {
   const d = new Date(ms);
@@ -59,7 +59,7 @@ export function tiltStats(annotated) {
 }
 
 /** Status für heute: Anzahl Partien, Niederlagenserie, spätes Spielen. */
-export function todayStatus(allGames, now = Date.now()) {
+export function todayStatus(allGames, limit = DEFAULT_DAILY_LIMIT, now = Date.now()) {
   const today = playDay(now);
   const todays = allGames.filter((g) => playDay(startOf(g)) === today).sort((a, b) => a.endTime - b.endTime);
   let streak = 0;
@@ -70,8 +70,8 @@ export function todayStatus(allGames, now = Date.now()) {
   if (streak >= 2) banners.push({ level: 'critical', title: `${streak} Niederlagen in Folge`, text: 'Regel 4: Schluss für heute. Morgen bist du wieder frisch.' });
   if (lateGames.length) banners.push({ level: 'serious', title: 'Nach 23 Uhr gespielt', text: `Du hast ${lateGames.length === 1 ? 'eine Partie' : `${lateGames.length} Partien`} spät gespielt. Regel 5: Nach 23 Uhr keine gewerteten Partien.` });
   else if (hour >= LATE_HOUR || hour < 5) banners.push({ level: 'serious', title: 'Es ist nach 23 Uhr', text: 'Regel 5: Jetzt keine gewerteten Partien mehr.' });
-  if (todays.length >= MAX_GAMES_PER_DAY && streak < 2) banners.push({ level: 'warning', title: `Schon ${todays.length} Partien heute`, text: `Dein Ziel sind höchstens ${MAX_GAMES_PER_DAY} Partien pro Tag.` });
-  return { count: todays.length, streak, late: lateGames.length, games: todays, banners };
+  if (limit && todays.length >= limit && streak < 2) banners.push({ level: 'warning', title: `Schon ${todays.length} Partien heute`, text: `Dein Ziel sind höchstens ${limit} Partien pro Tag.` });
+  return { count: todays.length, limit, streak, late: lateGames.length, games: todays, banners };
 }
 
 /**

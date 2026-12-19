@@ -2,7 +2,7 @@
 import { h, fmtDate, RESULT_TEXT, emptyState, setChildren } from '../ui/dom.js';
 import { lineChart } from '../ui/charts.js';
 import { getSettings, getGames, getSummaries } from '../data/repo.js';
-import { todayStatus, annotateTilt, tiltStats, errorBlocks, trend, tenGameReview, timeStats, MAX_GAMES_PER_DAY } from '../analysis/stats.js';
+import { todayStatus, annotateTilt, tiltStats, errorBlocks, trend, tenGameReview, timeStats } from '../analysis/stats.js';
 import { GROUPS, GROUP_ORDER, CATEGORIES } from '../analysis/categories.js';
 import { on, emit } from '../app.js';
 import { queue } from '../engine/queue.js';
@@ -28,7 +28,7 @@ export async function render(root) {
 
 function build({ s, all, filtered, asc, items }) {
   const out = [];
-  out.push(todayCard(all));
+  out.push(todayCard(all, s.dailyLimit));
   if (!all.length) {
     out.push(emptyState('Noch keine Partien', `Tippe auf Aktualisieren, um die Partien von ${s.username} zu laden. Alternativ kannst du unter Mehr eine PGN einfügen.`,
       h('button.btn', { onclick: () => emit('request-refresh') }, 'Partien laden'),
@@ -49,16 +49,16 @@ function build({ s, all, filtered, asc, items }) {
   return out;
 }
 
-function todayCard(all) {
-  const st = todayStatus(all);
+function todayCard(all, limit) {
+  const st = todayStatus(all, limit);
   const now = new Date();
-  const over = st.count >= MAX_GAMES_PER_DAY;
+  const over = limit > 0 && st.count >= limit;
   return h('section.card.today',
     h('div.today-head',
       h('div',
         h('div.kicker', now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })),
         h('h2', 'Heute')),
-      h(`div.today-count${over ? '.over' : ''}`, h('span.big', String(st.count)), h('span', ` / ${MAX_GAMES_PER_DAY} Partien`))),
+      h(`div.today-count${over ? '.over' : ''}`, h('span.big', String(st.count)), h('span', limit ? ` / ${limit} Partien` : ` ${st.count === 1 ? 'Partie' : 'Partien'}`))),
     st.banners.map((b) => h(`div.banner.${b.level}`, h('span.banner-icon', b.level === 'critical' ? '⛔' : '⚠'), h('div', h('strong', b.title), h('div', b.text)))),
     !st.banners.length ? h('p.muted', st.count ? `Bisher ${st.count === 1 ? 'eine Partie' : `${st.count} Partien`} heute. Alles im grünen Bereich.` : 'Noch keine Partie heute. Vor dem Spielen kurz die Regeln lesen.') : null,
     h('a.btn.block', { href: '#/regeln' }, 'Regeln vor dem Spielen'),

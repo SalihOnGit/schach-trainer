@@ -3,7 +3,8 @@ import { Chess } from 'chess.js';
 import { h, fmtDate, emptyState, setChildren } from '../ui/dom.js';
 import { createBoard } from '../ui/board.js';
 import { meter } from '../ui/charts.js';
-import { getPuzzles, savePuzzle } from '../data/repo.js';
+import { getPuzzles, savePuzzle, ensurePatternPuzzles } from '../data/repo.js';
+import { patternPuzzles } from '../puzzles/patterns.js';
 import { review, isDue, nextLabel } from '../puzzles/srs.js';
 import { CATEGORIES, GROUPS } from '../analysis/categories.js';
 import { germanMove } from '../analysis/notation.js';
@@ -16,20 +17,23 @@ export async function render(root) {
   let board = null;
   const draw = async () => {
     if (board) { board.destroy(); board = null; }
+    await ensurePatternPuzzles(patternPuzzles());
     const all = await getPuzzles();
     if (!all.length) {
       setChildren(root, h('div.page-head', h('h2', 'Puzzles')),
         emptyState('Noch keine Puzzles', 'Jede Stellung vor einem groben Fehler oder einer verpassten Chance wird automatisch ein Puzzle. Dazu müssen erst Partien analysiert werden.'));
       return;
     }
-    const tagsPresent = [...new Set(all.flatMap((p) => p.tags))].filter((t) => CATEGORIES[t]);
-    const matches = (p) => filter === 'all' || p.tags.includes(filter);
+    const tagsPresent = [...new Set(all.filter((p) => !p.pattern).flatMap((p) => p.tags))].filter((t) => CATEGORIES[t]);
+    const matches = (p) => filter === 'all' || (filter === 'early' ? isEarlyMate(p) : p.tags.includes(filter));
     const pool = all.filter(matches);
     const due = pool.filter((p) => isDue(p.card)).sort((a, b) => a.card.due - b.card.due);
     const chips = h('div.chips.scroll',
       h(`button.chip${filter === 'all' ? '.active' : ''}`, { onclick: () => { filter = 'all'; draw(); } }, `Alle (${all.length})`),
       tagsPresent.map((t) => h(`button.chip${filter === t ? '.active' : ''}`, { onclick: () => { filter = t; draw(); } },
-        `${CATEGORIES[t].label} (${all.filter((p) => p.tags.includes(t)).length})`)));
+        `${CATEGORIES[t].label} (${all.filter((p) => !p.pattern && p.tags.includes(t)).length})`)));
+    chips.insertBefore(h(`button.chip${filter === 'early' ? '.active' : ''}`, { onclick: () => { filter = 'early'; draw(); } },
+      `Frühe Matts (${all.filter(isEarlyMate).length})`), chips.children[1]);
     const playArea = h('div');
     setChildren(root, 
       h('div.page-head', h('h2', 'Puzzles'), h('span.muted', `${due.length} fällig`)),
@@ -51,7 +55,9 @@ function play(container, pz, onDone) {
   let attempts = 0;
   let recorded = false;
   let solved = false;
-  const status = h('div.puzzle-status', h('strong', `Du bist am Zug (${myColor === 'w' ? 'Weiß' : 'Schwarz'}).`), ' Finde den besten Zug.');
+  const task = pz.kind === 'find' ? ' Finde das Matt.' : pz.kind === 'defend' ? ' Der Gegner droht Matt. Verhindere es.' : ' Finde den besten Zug.';
+  const status = h('div.puzzle-status', h('strong', `Du bist am Zug (${myColor === 'w' ? 'Weiß' : 'Schwarz'}).`), task);
+  const hintText = () => (pz.hint ? h('p.small', pz.hint) : null);
   const feedback = h('div.puzzle-feedback');
   const nextBtn = h('button.btn', { hidden: true, onclick: () => onDone() }, 'Nächstes Puzzle');
   const solBtn = h('button.btn.ghost', { onclick: () => showSolution() }, 'Lösung zeigen');
@@ -76,13 +82,13 @@ function play(container, pz, onDone) {
     attempts++;
     const uci = m.from + m.to + (m.promotion || '');
     setChildren(feedback, h('span.muted', 'Prüfe ...'));
-    let ok = uci === pz.solution || (pz.mateIn === 1 && c.isCheckmate());
-    if (!ok) ok = await engineAccepts(pz, c.fen());
+    let ok = uci === pz.solution || (pz.mateIn === 1 && c.isCheckmate()) || (pz.accept || []).includes(uci);
+    if (!ok && !pz.pattern) ok = await engineAccepts(pz, c.fen());
     if (ok) {
       solved = true;
       await record(attempts === 1);
       board.update({ fen: c.fen(), lastMove: [m.from, m.to], onMove: null, arrows: [{ uci: pz.solution, kind: 'best' }] });
-      setChildren(feedback, h('div.ok', `✓ Richtig: ${germanMove(m, before)}.`),
+      setChildren(feedback, h('div.ok', `✓ Richtig: ${germanMove(m, before)}.`), hintText(),
         pz.line.length > 1 ? h('p.muted.small', `Variante: ${pz.line.slice(0, 5).join(', ')}.`) : null,
         h('p.muted.small', `Nächste Wiederholung ${nextLabel(pz.card)}.`));
       nextBtn.hidden = false;
@@ -99,16 +105,17 @@ function play(container, pz, onDone) {
     solved = true;
     board.update({ fen: pz.fen, onMove: null, arrows: [{ uci: pz.solution, kind: 'best' }] });
     setChildren(feedback, 
-      h('div.sol', `Lösung: ${pz.solutionText} (${pz.bestEval}).`),
+      h('div.sol', `Lösung: ${pz.solutionText} (${pz.bestEval}).`), hintText(),
       pz.line.length > 1 ? h('p.muted.small', `Variante: ${pz.line.slice(0, 5).join(', ')}.`) : null,
-      h('p.muted.small', `In der Partie gespielt: ${pz.playedText}. Das Puzzle kommt ${nextLabel(pz.card)} wieder.`));
+      h('p.muted.small', pz.pattern ? `Das Puzzle kommt ${nextLabel(pz.card)} wieder.` : `In der Partie gespielt: ${pz.playedText}. Das Puzzle kommt ${nextLabel(pz.card)} wieder.`));
     nextBtn.hidden = false;
     solBtn.hidden = true;
   }
 
   setChildren(container, h('section.card.puzzle',
-    h('div.row.wrap', pz.tags.map((t) => h('span.cat', { style: { borderColor: GROUPS[CATEGORIES[t].group].color } }, CATEGORIES[t].label))),
-    h('div.muted.small', `Aus der Partie gegen ${pz.opp} vom ${fmtDate(pz.date)} · Wiederholung ${pz.card.reps + 1}`),
+    h('div.row.wrap', pz.pattern ? h('span.cat', { style: { borderColor: GROUPS.chance.color } }, `Matt-Muster: ${pz.patternName}`)
+      : pz.tags.map((t) => h('span.cat', { style: { borderColor: GROUPS[CATEGORIES[t].group].color } }, CATEGORIES[t].label))),
+    h('div.muted.small', pz.pattern ? `Typisches Eröffnungsmatt · Wiederholung ${pz.card.reps + 1}` : `Aus der Partie gegen ${pz.opp} vom ${fmtDate(pz.date)} · Wiederholung ${pz.card.reps + 1}`),
     board.el, status, feedback,
     h('div.row', solBtn, nextBtn)));
   return board;
@@ -127,20 +134,29 @@ async function engineAccepts(pz, fenAfter) {
   }
 }
 
+/** Matt in den ersten 15 Zügen (verpasst oder zugelassen) oder ein festes Matt-Muster. */
+function isEarlyMate(p) {
+  return p.pattern || (p.ply != null && p.ply < 30 && p.tags.some((t) => t === 'matt_verpasst' || t === 'matt_zugelassen'));
+}
+
 function statsCard(all) {
   const byTag = {};
-  for (const p of all) for (const t of p.tags) {
+  const pat = all.filter((p) => p.pattern);
+  if (pat.length) byTag.__muster = { ok: pat.reduce((s, p) => s + p.card.correct, 0), n: pat.reduce((s, p) => s + p.card.correct + p.card.wrong, 0), puzzles: pat.length };
+  for (const p of all.filter((x) => !x.pattern)) for (const t of p.tags) {
     const s = (byTag[t] = byTag[t] || { ok: 0, n: 0, puzzles: 0 });
     s.puzzles++;
     s.ok += p.card.correct;
     s.n += p.card.correct + p.card.wrong;
   }
-  const rows = Object.entries(byTag).filter(([t]) => CATEGORIES[t]).sort((a, b) => b[1].puzzles - a[1].puzzles);
+  const label = (t) => (t === '__muster' ? 'Matt-Muster' : CATEGORIES[t].label);
+  const color = (t) => (t === '__muster' ? GROUPS.chance.color : GROUPS[CATEGORIES[t].group].color);
+  const rows = Object.entries(byTag).filter(([t]) => t === '__muster' || CATEGORIES[t]).sort((a, b) => b[1].puzzles - a[1].puzzles);
   return h('section.card',
     h('h3', 'Trefferquote pro Kategorie'),
     rows.map(([t, s]) => h('div.rate-row',
-      h('div.row.space', h('span', h('span.dot', { style: { background: GROUPS[CATEGORIES[t].group].color } }), CATEGORIES[t].label),
+      h('div.row.space', h('span', h('span.dot', { style: { background: color(t) } }), label(t)),
         h('strong', s.n ? `${Math.round((s.ok / s.n) * 100)} %` : 'noch offen')),
-      meter(s.n ? s.ok / s.n : 0, 1, GROUPS[CATEGORIES[t].group].color),
+      meter(s.n ? s.ok / s.n : 0, 1, color(t)),
       h('div.muted.small', `${s.puzzles} ${s.puzzles === 1 ? 'Puzzle' : 'Puzzles'}, ${s.n} ${s.n === 1 ? 'Versuch' : 'Versuche'}`))));
 }

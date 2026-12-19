@@ -1,7 +1,7 @@
 // Regeln-Karte: vor dem Spielen kurz durchlesen.
 import { h, setChildren } from '../ui/dom.js';
-import { getGames } from '../data/repo.js';
-import { todayStatus, MAX_GAMES_PER_DAY } from '../analysis/stats.js';
+import { getGames, getSettings } from '../data/repo.js';
+import { todayStatus } from '../analysis/stats.js';
 import { PLAN_OVERVIEW } from '../analysis/repertoire.js';
 
 export const RULES = [
@@ -19,7 +19,8 @@ export const QUESTIONS = [
 ];
 
 export async function render(root) {
-  const st = todayStatus(await getGames());
+  const limit = (await getSettings()).dailyLimit;
+  const st = todayStatus(await getGames(), limit);
   setChildren(root, 
     h('div.page-head', h('h2', 'Meine Regeln')),
     st.banners.length ? h('div', st.banners.map((b) => h(`div.banner.${b.level}`, h('span.banner-icon', '⚠'), h('div', h('strong', b.title), h('div', b.text))))) : null,
@@ -30,7 +31,7 @@ export async function render(root) {
       QUESTIONS.map((q) => h('div.rule', h('div.rule-n.q', `F${q.n}`), h('p', q.text)))),
     h('section.card.rules',
       h('div.rule', h('div.rule-n.t', '8'), h('div', h('strong', 'Regel 8: Im kritischen Moment 20 Sekunden'), h('p', 'Stehe ich im Schach, kann ich etwas schlagen oder wird eine Figur angegriffen? Dann mindestens 20 Sekunden nachdenken. Bei 15 + 10 ist dafür immer Zeit.'))),
-      h('p.muted.small', `Heute gespielt: ${st.count} von maximal ${MAX_GAMES_PER_DAY} Partien.`)),
+      h('p.muted.small', limit ? `Heute gespielt: ${st.count} von maximal ${limit} Partien.` : `Heute gespielt: ${st.count} ${st.count === 1 ? 'Partie' : 'Partien'}.`)),
     h('section.card',
       h('h3', 'Repertoire'),
       PLAN_OVERVIEW.map((p) => h('div.plan', h('strong', p.title), h('p', p.text)))),

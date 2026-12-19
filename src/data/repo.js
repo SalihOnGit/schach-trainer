@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   proxy: '',
   autoAnalyze: true,
   autoRefresh: true,
+  dailyLimit: 5, // höchstens so viele Partien pro Tag (0 = kein Limit)
 };
 
 export async function getSettings() {
@@ -95,6 +96,14 @@ async function upsertPuzzles(puzzles) {
   }
 }
 
+let patternsSeeded = false;
+/** Legt die festen Matt-Muster als Puzzles an (Lernstand bleibt erhalten). */
+export async function ensurePatternPuzzles(list) {
+  if (patternsSeeded) return;
+  await upsertPuzzles(list);
+  patternsSeeded = true;
+}
+
 export async function getPuzzles() {
   return db.getAll('puzzles');
 }
@@ -121,6 +130,7 @@ export async function importAll(data) {
 }
 
 export async function resetAnalyses() {
+  patternsSeeded = false;
   await db.clear('analyses');
   await db.clear('puzzles');
 }
