@@ -9,6 +9,9 @@ Persönliche Trainings-App für Chess.com-Partien. Lädt deine Partien automatis
 - **Fehlerkategorien:** Frage 1 (Drohung übersehen, Deckung weggezogen), Frage 2 (Matt, Schach, Gratis-Material verpasst), Frage 3 (gedeckte Figur mit wertvollerer geschlagen, Springerfeld, gedecktes Feld, Matt zugelassen), Regel 8 (zu schnell), Auf Schach falsch reagiert, Rückwärtszug übersehen.
 - **Eröffnungen:** Punkte und Bewertung nach Zug 10 pro Eröffnung auf der Übersicht.
 - **Partie-Analyse:** Urteil, Bewertungskurve, Repertoire-Check (meldet nur Abweichungen, die Bewertung gekostet haben, obwohl ein Planzug am besten war), 3 bis 5 entscheidende Momente mit Pfeilen (grün = bester Zug, rot = dein Zug, gelb = Drohung), Tabelle der kritischen Züge, ganze Partie durchklicken.
+- **Partiebericht wie bei Chess.com:** Genauigkeit für beide Seiten und jeder Zug bewertet (Brillant, Großartig, Bester Zug, Ausgezeichnet, Gut, Buch, Ungenau, Fehler, Verpasst, Patzer). Berechnet über Gewinnwahrscheinlichkeit wie bei Lichess.
+- **Plan-Momente:** Pro Partie bis zu 2 ruhige Stellungen mit Stellungs-Check (Entwicklung, König, offene Linien, schwächste Figur, Vorposten, Schwächen) und dem Plan der Engine in Worten. Erst selbst nachdenken, dann Auflösung.
+- **Plan bauen:** Eigene Seite mit 5 Schritten zum Plan und typischen Plänen für das Repertoire.
 - **Übersicht:** Rating-Verlauf, Fehler in 10er-Blöcken mit Trend, Hauptziel „unter 1 hingestellte Figur pro Partie“, Rückblick alle 10 Partien mit Fokus-Vorschlag, Bedenkzeit kritisch gegen ruhig, Tilt-Statistik.
 - **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote. Filter „Frühe Matts“ mit deinen Matt-Fehlern aus den ersten 15 Zügen und 12 festen Matt-Mustern (Matt finden und Matt verhindern).
 - **Warnungen:** 2 Niederlagen in Folge, Spielen nach 23 Uhr, Anzahl Partien heute (Ziel einstellbar, Standard höchstens 5).

@@ -8,8 +8,10 @@ import { germanMove, germanUci, fmtPawns, moveNumberLabel } from './notation.js'
 import { CATEGORIES } from './categories.js';
 import { tagSentence, betterSentence, questionSentence } from './explain.js';
 import { checkRepertoire } from './repertoire.js';
+import { reviewGame } from './review.js';
+import { pickPlanMoments } from './plan.js';
 
-export const REPORT_VERSION = 6;
+export const REPORT_VERSION = 7;
 
 const REASONS = {
   checkmated: 'Matt', resigned: 'Aufgabe', timeout: 'Zeitüberschreitung', abandoned: 'Partie verlassen',
@@ -73,6 +75,12 @@ export function buildReport(game, raw) {
     plies.push(p);
   }
 
+  const review = reviewGame(moves, fens, evals);
+  plies.forEach((p, i) => { p.cls = review.cls[i]; });
+  const opp = my === 'w' ? 'b' : 'w';
+  let planMoments = [];
+  try { planMoments = pickPlanMoments({ moves, fens, evals, my, series, ep: review.ep, cls: review.cls }); } catch (e) { console.warn('Plan-Momente', e); }
+
   const verdict = buildVerdict(game, series, evals, pg);
   const moments = pickMoments(errors, plies, fens, evalTexts, my);
   const repertoire = checkRepertoire(moves, my, losses, evalTexts, evals.map((e) => e && e.best), series);
@@ -107,6 +115,8 @@ export function buildReport(game, raw) {
     critSum, calmSum,
     luckyWin: verdict.luckyWin,
     finalEval: verdict.finalText,
+    accuracy: review.accuracy[my], oppAccuracy: review.accuracy[opp],
+    classCounts: review.counts[my], oppClassCounts: review.counts[opp],
     repertoireDeviation: repertoire && repertoire.harmful ? { moveNo: repertoire.moveNo, harmful: true } : null,
     opening: repertoire ? {
       planId: repertoire.planId,
@@ -117,7 +127,7 @@ export function buildReport(game, raw) {
 
   return {
     version: REPORT_VERSION, gameId: game.id, depth: raw.depth,
-    plies, errors, moments, verdict, repertoire, puzzles, summary,
+    plies, errors, moments, verdict, repertoire, puzzles, summary, planMoments,
     series, evalTexts, fens,
     bestMoves: evals.map((e) => e.best),
   };

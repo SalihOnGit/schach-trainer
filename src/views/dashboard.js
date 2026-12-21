@@ -93,9 +93,16 @@ function kpiCard(items) {
         h('div.kpi-status', good ? '✓ Ziel erreicht' : '✗ Ziel noch nicht erreicht')),
       h('div.kpi', h('div.kpi-value', num(hungAll)), h('div.kpi-label', 'hingestellt pro Partie (alle)')),
       h('div.kpi', h('div.kpi-value', num(avg(last, (x) => x.errors))), h('div.kpi-label', 'Fehler pro Partie (letzte 10)')),
-      h('div.kpi', h('div.kpi-value', num(avg(last, (x) => x.blunders))), h('div.kpi-label', 'grobe Fehler pro Partie (letzte 10)'))),
+      h('div.kpi', h('div.kpi-value', num(avg(last, (x) => x.blunders))), h('div.kpi-label', 'grobe Fehler pro Partie (letzte 10)')),
+      accuracyKpi(last)),
     h('p.muted.small', 'Hingestellt zählt Fehler aus Frage 1 und Frage 3, bei denen du Material verlierst.'),
   );
+}
+
+function accuracyKpi(last) {
+  const xs = last.map((i) => i.summary.accuracy).filter((v) => v != null);
+  if (!xs.length) return null;
+  return h('div.kpi', h('div.kpi-value', `${Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)} %`), h('div.kpi-label', `Genauigkeit (letzte ${xs.length})`));
 }
 
 function ratingCard(asc, s) {

@@ -180,6 +180,7 @@ details summary { cursor: pointer; padding: 10px 0 4px; color: var(--accent); }
 .opp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-sub { margin: 2px 0 6px; }
 .game-sub .tag { margin-left: 6px; }
+.game-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .game-tags .tag { margin-bottom: 2px; }
 .game-right { text-align: right; flex: none; display: flex; flex-direction: column; justify-content: center; }
 .result { font-weight: 700; }
@@ -286,3 +287,24 @@ table.openings { margin: 8px 0; }
 table.openings th, table.openings td { padding: 8px 4px; text-align: left; }
 table.openings th { font-weight: 500; color: var(--text-secondary); }
 table.openings .num { text-align: right; white-space: nowrap; }
+
+/* Partiebericht (Zugbewertung) */
+.cls-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; color: #fff; margin-left: 4px; line-height: 1; vertical-align: middle; }
+.cls-tag { display: inline-flex; align-items: center; gap: 6px; }
+.cls-tag .cls-badge { margin-left: 0; }
+.acc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+.acc { background: var(--surface-2, #262626); border-radius: 12px; padding: 12px; text-align: center; }
+.acc-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.acc.opp .acc-value { color: var(--text-secondary); }
+.acc-label { font-size: 0.8rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.review-table td, table.review-table th { padding: 7px 4px; }
+table.review-table .num { text-align: right; width: 70px; font-variant-numeric: tabular-nums; }
+table.review-table tr.clickable { cursor: pointer; }
+
+/* Plan */
+.plan-think { background: #10213a; border: 1px solid #1d3a63; border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+.plan-think ol { margin: 6px 0 4px 18px; padding: 0; }
+.plan-solution h4 { margin: 14px 0 4px; font-size: 0.95rem; }
+.plan-list { margin: 4px 0 4px 18px; padding: 0; }
+.plan-list li { margin: 4px 0; }
+.pad-x { padding: 0 4px; }

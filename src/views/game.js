@@ -10,6 +10,8 @@ import { germanMove, germanUci, moveNumberLabel, fmtPawns } from '../analysis/no
 import { reasonText } from '../analysis/report.js';
 import { FAST_SECONDS } from '../analysis/timing.js';
 import { queue } from '../engine/queue.js';
+import { MOVE_CLASSES, CLASS_ORDER } from '../analysis/review.js';
+import { PLAN_STEPS } from './plan.js';
 import { on, navigate } from '../app.js';
 
 export async function render(root, id) {
@@ -26,9 +28,11 @@ export async function render(root, id) {
     if (!rep) parts.push(pendingCard(game));
     else {
       parts.push(verdictCard(rep));
+      if (rep.summary.accuracy != null) parts.push(reviewCard(rep, game, replay));
       parts.push(evalCard(rep, replay));
       if (rep.repertoire) parts.push(repertoireCard(rep.repertoire, replay));
       parts.push(momentsSection(rep, game, boards, replay));
+      if (rep.planMoments && rep.planMoments.length) parts.push(planSection(rep, game, boards, replay));
       parts.push(criticalTable(rep, replay));
     }
     parts.push(replay.el);
@@ -40,6 +44,80 @@ export async function render(root, id) {
   await draw();
   offs.push(on('analysis-changed', (e) => { if (e.detail && e.detail.gameId === id) draw(); }));
   return () => { offs.forEach((f) => f()); boards.forEach((b) => b.destroy()); };
+}
+
+const SHOW_BADGE = ['brillant', 'grossartig', 'ungenau', 'fehler', 'verpasst', 'patzer'];
+const WORSE = ['gut', 'ungenau', 'fehler', 'verpasst', 'patzer'];
+
+function clsTag(k) {
+  const mc = MOVE_CLASSES[k];
+  return h('span.cls-tag', h('span.cls-badge', { style: { background: mc.color } }, mc.symbol), mc.label);
+}
+
+/** Partiebericht wie bei Chess.com: Genauigkeit und Anzahl je Zugbewertung für beide Seiten. */
+function reviewCard(rep, game, replay) {
+  const s = rep.summary;
+  const mine = s.classCounts || {};
+  const opp = s.oppClassCounts || {};
+  const pct = (v) => (v == null ? '–' : `${v.toFixed(1).replace('.', ',')} %`);
+  const cursor = {};
+  const jump = (k) => {
+    const list = rep.plies.filter((p) => p.mine && p.cls === k).map((p) => p.ply);
+    if (!list.length) return;
+    cursor[k] = ((cursor[k] ?? -1) + 1) % list.length;
+    replay.goto(list[cursor[k]] + 1, true);
+  };
+  const rows = CLASS_ORDER.filter((k) => k !== 'erzwungen' || mine[k] || opp[k]).map((k) => h(`tr${mine[k] ? '.clickable' : ''}`, { onclick: () => jump(k) },
+    h('td', clsTag(k)),
+    h('td.num', String(mine[k] || 0)),
+    h('td.num.muted', String(opp[k] || 0))));
+  return h('section.card.review',
+    h('h3', 'Partiebericht'),
+    h('div.acc-row',
+      h('div.acc', h('div.acc-value', pct(s.accuracy)), h('div.acc-label', 'Deine Genauigkeit')),
+      h('div.acc.opp', h('div.acc-value', pct(s.oppAccuracy)), h('div.acc-label', game.opp.name))),
+    h('table.review-table',
+      h('thead', h('tr', h('th', ''), h('th.num', 'Du'), h('th.num', 'Gegner'))),
+      h('tbody', rows)),
+    h('p.muted.small', 'Tippe auf eine Zeile, um zu deinen Zügen dieser Art zu springen. Die Bewertung rechnet mit Gewinnchancen: Ein Fehler bei +8 kostet weniger als bei 0,0.'));
+}
+
+/** Plan-Momente: erst selbst denken, dann Auflösung mit Stellungs-Check und Engine-Plan. */
+function planSection(rep, game, boards, replay) {
+  const sec = h('section', h('h3.section-title', 'Plan-Momente'),
+    h('p.muted.small.pad-x', 'Ruhige Stellungen: Nichts hängt, nichts droht. Hier zählt der Plan. ', h('a.link', { href: '#/plan' }, 'Wie baue ich einen Plan?')));
+  for (const pm of rep.planMoments) {
+    const board = createBoard({ fen: pm.fen, orientation: game.myColor });
+    boards.push(board);
+    const solution = h('div.plan-solution', { hidden: true });
+    const revealBtn = h('button.btn', { onclick: () => reveal() }, 'Auflösung zeigen');
+    function reveal() {
+      revealBtn.hidden = true;
+      solution.hidden = false;
+      const arrows = pm.plan.ucis.map((u) => ({ uci: u, kind: 'best' }));
+      if (!pm.fits) arrows.push({ uci: pm.playedUci, kind: 'mine' });
+      board.update({ arrows });
+    }
+    setChildren(solution,
+      h('h4', 'Stellungs-Check'),
+      pm.features.length ? h('ul.plan-list', pm.features.map((f) => h('li', f.text))) : h('p.muted', 'Keine besonderen Schwächen. Verbessere deine schwächste Figur.'),
+      h('h4', 'Plan der Engine'),
+      h('p', pm.plan.sentence || 'Keine Variante vorhanden.'),
+      pm.plan.reply ? h('p.muted.small', `Erwartete Antwort des Gegners: ${pm.plan.reply}.`) : null,
+      h('h4', 'Dein Zug'),
+      h('p', `Du hast ${pm.played} gespielt. `, pm.cls ? clsTag(pm.cls) : null),
+      h(`p.small.${pm.fits ? 'good-text' : 'muted'}`, pm.fits ? 'Dein Zug gehört zum Plan der Engine.' : 'Dein Zug gehört nicht zum Plan der Engine. Grüne Pfeile: Plan, roter Pfeil: dein Zug.'),
+      h('button.btn.small.ghost', { onclick: () => replay.goto(pm.ply, true) }, 'In der Partie zeigen'));
+    sec.appendChild(h('article.card.moment.plan-moment',
+      h('div.moment-head', h('span.dot', { style: { background: '#749bbf' } }), h('strong', `Zug ${Math.floor(pm.ply / 2) + 1}: ${pm.reason === 'nach der Eröffnung' ? 'Plan nach der Eröffnung' : 'Hier fehlte ein Plan'}`)),
+      board.el,
+      h('div.plan-think',
+        h('strong', 'Denk zuerst selbst:'),
+        h('ol', PLAN_STEPS.slice(1).map((st) => h('li', st.title))),
+        h('p.small.muted', 'Bilde einen Satz: Ich bringe X nach Y, um Z.')),
+      revealBtn, solution));
+  }
+  return sec;
 }
 
 function headerCard(g) {
@@ -223,7 +301,9 @@ function replaySection(game, rep, boards) {
     else if (i === 0) moveList.appendChild(h('span.mvnum', '1...'));
     const p = rep ? rep.plies[i] : null;
     const cls = p && p.error ? (p.error.grob ? '.grob' : '.err') : '';
-    const it = h(`button.mv${cls}${moves[i].color === game.myColor ? '.mine' : ''}`, { onclick: () => goto(i + 1) }, texts[i]);
+    const mc = p && p.cls && SHOW_BADGE.includes(p.cls) ? MOVE_CLASSES[p.cls] : null;
+    const it = h(`button.mv${cls}${moves[i].color === game.myColor ? '.mine' : ''}`, { onclick: () => goto(i + 1) }, texts[i],
+      mc ? h('span.cls-badge', { style: { background: mc.color }, title: mc.label }, mc.symbol) : null);
     items.push(it);
     moveList.appendChild(it);
   }
@@ -241,7 +321,9 @@ function replaySection(game, rep, boards) {
       h('div.replay-meta',
         rep ? h('span', `Bewertung ${rep.evalTexts[ply]}`) : null,
         p && p.seconds != null ? h('span', `${Math.round(p.seconds)} s`) : null,
+        p && p.cls ? clsTag(p.cls) : null,
         p && p.error ? h(`span.tag.${p.error.grob ? 'bad' : 'warn'}`, GROUPS[p.error.primary].short) : null),
+      p && p.cls && WORSE.includes(p.cls) && rep.bestMoves[ply - 1] ? h('div.small', `Besser war ${germanUci(fens[ply - 1], rep.bestMoves[ply - 1])}.`) : null,
       showBest && rep && rep.bestMoves[ply] ? h('div.small.good-text', `Bester Zug: ${germanUci(fens[ply], rep.bestMoves[ply])}`) : null,
     );
     listeners.forEach((f) => f(ply));

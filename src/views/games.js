@@ -64,6 +64,7 @@ function row(g, sm, tilt) {
       h('div.game-tags',
         sm ? (sm.blunders ? h('span.tag.bad', `${sm.blunders} grobe${sm.blunders === 1 ? 'r' : ''} Fehler`) : h('span.tag.good', 'keine groben Fehler')) : h('span.tag', 'nicht analysiert'),
         sm && sm.luckyWin ? h('span.tag.lucky', 'Sieg durch Gegnerfehler') : null,
+        sm && sm.accuracy != null ? h('span.tag', `Genauigkeit ${Math.round(sm.accuracy)} %`) : null,
       )),
     h('div.game-right',
       h(`div.result.${g.result}`, RESULT_TEXT[g.result]),

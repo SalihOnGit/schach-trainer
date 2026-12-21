@@ -33,6 +33,10 @@ export async function render(root) {
       h('div.rule', h('div.rule-n.t', '8'), h('div', h('strong', 'Regel 8: Im kritischen Moment 20 Sekunden'), h('p', 'Stehe ich im Schach, kann ich etwas schlagen oder wird eine Figur angegriffen? Dann mindestens 20 Sekunden nachdenken. Bei 15 + 10 ist dafür immer Zeit.'))),
       h('p.muted.small', limit ? `Heute gespielt: ${st.count} von maximal ${limit} Partien.` : `Heute gespielt: ${st.count} ${st.count === 1 ? 'Partie' : 'Partien'}.`)),
     h('section.card',
+      h('h3', 'Plan bauen'),
+      h('p', 'Was mache ich, wenn nichts hängt und nichts droht? Die 5 Schritte zum Plan und typische Pläne für deine Eröffnungen.'),
+      h('a.btn', { href: '#/plan' }, 'Plan bauen lernen')),
+    h('section.card',
       h('h3', 'Repertoire'),
       PLAN_OVERVIEW.map((p) => h('div.plan', h('strong', p.title), h('p', p.text)))),
   );
