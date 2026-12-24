@@ -25,7 +25,7 @@ export async function render(root) {
       return;
     }
     const tagsPresent = [...new Set(all.filter((p) => !p.pattern).flatMap((p) => p.tags))].filter((t) => CATEGORIES[t]);
-    const matches = (p) => filter === 'all' || (filter === 'early' ? isEarlyMate(p) : p.tags.includes(filter));
+    const matches = (p) => filter === 'all' || (filter === 'early' ? isEarlyMate(p) : filter === 'threat' ? p.kind === 'threat' : p.tags.includes(filter));
     const pool = all.filter(matches);
     const due = pool.filter((p) => isDue(p.card)).sort((a, b) => a.card.due - b.card.due);
     const chips = h('div.chips.scroll',
@@ -34,6 +34,9 @@ export async function render(root) {
         `${CATEGORIES[t].label} (${all.filter((p) => !p.pattern && p.tags.includes(t)).length})`)));
     chips.insertBefore(h(`button.chip${filter === 'early' ? '.active' : ''}`, { onclick: () => { filter = 'early'; draw(); } },
       `Frühe Matts (${all.filter(isEarlyMate).length})`), chips.children[1]);
+    const nThreat = all.filter((p) => p.kind === 'threat').length;
+    if (nThreat) chips.insertBefore(h(`button.chip${filter === 'threat' ? '.active' : ''}`, { onclick: () => { filter = 'threat'; draw(); } },
+      `Drohung erkennen (${nThreat})`), chips.children[1]);
     const playArea = h('div');
     setChildren(root, 
       h('div.page-head', h('h2', 'Puzzles'), h('span.muted', `${due.length} fällig`)),
@@ -51,6 +54,7 @@ export async function render(root) {
 }
 
 function play(container, pz, onDone) {
+  if (pz.kind === 'threat' && pz.threatFen) return playThreat(container, pz, onDone);
   const myColor = new Chess(pz.fen).turn();
   let attempts = 0;
   let recorded = false;
@@ -121,13 +125,104 @@ function play(container, pz, onDone) {
   return board;
 }
 
+/**
+ * Drohung erkennen in 2 Schritten: Erst ziehst du für den Gegner, was er droht.
+ * Dann wehrst du die Drohung mit deinem Zug ab.
+ */
+function playThreat(container, pz, onDone) {
+  const myColor = new Chess(pz.fen).turn();
+  let stage = 1;
+  let firstTry = true;
+  let recorded = false;
+  const status = h('div.puzzle-status');
+  const feedback = h('div.puzzle-feedback');
+  const nextBtn = h('button.btn', { hidden: true, onclick: () => onDone() }, 'Nächstes Puzzle');
+  const solBtn = h('button.btn.ghost', { onclick: () => showSolution() }, 'Lösung zeigen');
+  const record = async (ok, hinted = false) => {
+    if (recorded) return;
+    recorded = true;
+    pz.card = review(pz.card, ok, Date.now(), hinted);
+    await savePuzzle(pz);
+  };
+  const threatArrow = { uci: pz.threatUci, kind: 'threat' };
+  const board = createBoard({ fen: pz.threatFen, orientation: myColor, lastMove: pz.prevOppMove || undefined, onMove: (f, t) => onMove(f, t) });
+
+  const setStage1 = () => setChildren(status,
+    h('strong', 'Schritt 1: Was droht der Gegner?'),
+    pz.prevOppText ? ` Er hat gerade ${pz.prevOppText} gespielt.` : '',
+    ' Zieh jetzt für ihn den Zug, den er vorhat.');
+  const setStage2 = () => setChildren(status,
+    h('strong', `Schritt 2: Du bist am Zug (${myColor === 'w' ? 'Weiß' : 'Schwarz'}).`), ' Verhindere die Drohung mit dem besten Zug.');
+  setStage1();
+
+  async function onMove(from, to) {
+    if (stage === 1) {
+      const c = new Chess(pz.threatFen);
+      let m;
+      try { m = c.move({ from, to, promotion: 'q' }); } catch { m = null; }
+      if (!m) return;
+      const t = pz.threatUci;
+      const ok = m.from + m.to === t.slice(0, 4) || (m.captured && m.to === t.slice(2, 4)) || c.isCheckmate();
+      if (!ok) {
+        firstTry = false;
+        setChildren(feedback, h('div.bad', `✗ Nicht ganz. Frag dich: Was hat der letzte Zug angegriffen? Welche Figur von dir steht ungedeckt oder auf einem Feld, das er schlagen kann?`));
+        setTimeout(() => board.update({ fen: pz.threatFen, arrows: [] }), 600);
+        return;
+      }
+      stage = 2;
+      setChildren(feedback, h('div.ok', `✓ Genau: Der Gegner droht ${pz.threatText}${pz.threatMate != null ? ` mit Matt in ${pz.threatMate}` : ''}.`));
+      setTimeout(() => { board.update({ fen: pz.fen, lastMove: pz.prevOppMove || undefined, arrows: [threatArrow] }); setStage2(); }, 700);
+      return;
+    }
+    const c = new Chess(pz.fen);
+    const before = new Chess(pz.fen);
+    let m;
+    try { m = c.move({ from, to, promotion: 'q' }); } catch { m = null; }
+    if (!m) return;
+    const uci = m.from + m.to + (m.promotion || '');
+    setChildren(feedback, h('span.muted', 'Prüfe ...'));
+    const ok = uci === pz.solution || await engineAccepts(pz, c.fen(), { defend: true });
+    if (ok) {
+      await record(firstTry);
+      board.update({ fen: c.fen(), lastMove: [m.from, m.to], onMove: null, arrows: [{ uci: pz.solution, kind: 'best' }] });
+      setChildren(feedback, h('div.ok', `✓ Richtig: ${germanMove(m, before)}. Drohung abgewehrt.`),
+        h('p.muted.small', `In der Partie hast du ${pz.playedText} gespielt. Nächste Wiederholung ${nextLabel(pz.card)}.`));
+      nextBtn.hidden = false;
+      solBtn.hidden = true;
+    } else {
+      firstTry = false;
+      setChildren(feedback, h('div.bad', `✗ ${germanMove(m, before)} hält die Drohung nicht auf.`), h('p.muted.small', 'Versuch es nochmal. Der gelbe Pfeil zeigt die Drohung.'));
+      setTimeout(() => board.update({ fen: pz.fen, arrows: [threatArrow] }), 600);
+    }
+  }
+
+  async function showSolution() {
+    await record(false, true);
+    stage = 3;
+    board.update({ fen: pz.fen, onMove: null, arrows: [threatArrow, { uci: pz.solution, kind: 'best' }] });
+    setChildren(feedback,
+      h('div.sol', `Drohung: ${pz.threatText}${pz.threatMate != null ? ` (Matt in ${pz.threatMate})` : ''}. Abwehr: ${pz.solutionText}.`),
+      h('p.muted.small', `In der Partie gespielt: ${pz.playedText}. Gelb: Drohung, grün: Abwehr. Das Puzzle kommt ${nextLabel(pz.card)} wieder.`));
+    nextBtn.hidden = false;
+    solBtn.hidden = true;
+  }
+
+  setChildren(container, h('section.card.puzzle',
+    h('div.row.wrap', h('span.cat', { style: { borderColor: GROUPS.drohung.color } }, 'Drohung erkennen')),
+    h('div.muted.small', `Aus der Partie gegen ${pz.opp} vom ${fmtDate(pz.date)} · Wiederholung ${pz.card.reps + 1}`),
+    board.el, status, feedback,
+    h('div.row', solBtn, nextBtn)));
+  return board;
+}
+
 /** Alternative Züge gelten als richtig, wenn sie fast so gut sind wie die Lösung. */
-async function engineAccepts(pz, fenAfter) {
+async function engineAccepts(pz, fenAfter, { defend = false } = {}) {
   try {
     const engine = await Promise.race([getEngine(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))]);
     const me = new Chess(pz.fen).turn();
     const after = await Promise.race([engine.analyze(fenAfter, { depth: 14, movetime: 1500 }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000))]);
     const best = await engine.analyze(pz.fen, { depth: 14, movetime: 1500 });
+    if (defend) return myPawns(after, me) >= myPawns(best, me) - 0.5;
     return myPawns(after, me) >= myPawns(best, me) - 0.3 && myPawns(after, me) > 0.5;
   } catch {
     return false;

@@ -11,7 +11,7 @@ import { checkRepertoire } from './repertoire.js';
 import { reviewGame } from './review.js';
 import { pickPlanMoments } from './plan.js';
 
-export const REPORT_VERSION = 7;
+export const REPORT_VERSION = 8;
 
 const REASONS = {
   checkmated: 'Matt', resigned: 'Aufgabe', timeout: 'Zeitüberschreitung', abandoned: 'Partie verlassen',
@@ -84,8 +84,9 @@ export function buildReport(game, raw) {
   const verdict = buildVerdict(game, series, evals, pg);
   const moments = pickMoments(errors, plies, fens, evalTexts, my);
   const repertoire = checkRepertoire(moves, my, losses, evalTexts, evals.map((e) => e && e.best), series);
+  const isThreat = (e) => e.details.threat && raw.threats[e.ply] && raw.threats[e.ply].fen && e.tags.some((t) => t === 'drohung_angriff' || t === 'deckung_weg');
   const puzzles = errors
-    .filter((e) => e.grob || e.tags.some((t) => CATEGORIES[t].group === 'chance'))
+    .filter((e) => e.grob || isThreat(e) || e.tags.some((t) => CATEGORIES[t].group === 'chance'))
     .filter((e) => evals[e.ply] && evals[e.ply].best)
     .map((e) => ({
       id: `${game.id}-${e.ply}`, gameId: game.id, ply: e.ply, fen: e.fenBefore, orientation: my,
@@ -93,6 +94,13 @@ export function buildReport(game, raw) {
       line: e.details.bestLine || [], tags: e.tags.filter((t) => t !== 'zu_schnell'), primary: e.primary,
       bestEval: evalTexts[e.ply], playedText: e.details.myText, loss: e.loss, mateIn: e.details.bestMateIn,
       date: game.endTime, opp: game.opp.name,
+      // Drohung erkennen: erst den Zug des Gegners finden, dann abwehren
+      ...(isThreat(e) ? {
+        kind: 'threat', threatFen: raw.threats[e.ply].fen,
+        threatUci: e.details.threat.from + e.details.threat.to + (e.details.threat.promotion || ''),
+        threatText: e.details.threatText, threatMate: e.details.threatMate ?? null,
+        prevOppText: e.prevOpp ? e.prevOpp.text : null, prevOppMove: e.prevOpp ? [e.prevOpp.from, e.prevOpp.to] : null,
+      } : {}),
     }));
 
   const tagCounts = {};

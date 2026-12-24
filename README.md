@@ -13,7 +13,7 @@ Persönliche Trainings-App für Chess.com-Partien. Lädt deine Partien automatis
 - **Plan-Momente:** Pro Partie bis zu 2 ruhige Stellungen mit Stellungs-Check (Entwicklung, König, offene Linien, schwächste Figur, Vorposten, Schwächen) und dem Plan der Engine in Worten. Erst selbst nachdenken, dann Auflösung.
 - **Plan bauen:** Eigene Seite mit 5 Schritten zum Plan und typischen Plänen für das Repertoire.
 - **Übersicht:** Rating-Verlauf, Fehler in 10er-Blöcken mit Trend, Hauptziel „unter 1 hingestellte Figur pro Partie“, Rückblick alle 10 Partien mit Fokus-Vorschlag, Bedenkzeit kritisch gegen ruhig, Tilt-Statistik.
-- **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote. Filter „Frühe Matts“ mit deinen Matt-Fehlern aus den ersten 15 Zügen und 12 festen Matt-Mustern (Matt finden und Matt verhindern).
+- **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote. Filter „Frühe Matts“ mit deinen Matt-Fehlern aus den ersten 15 Zügen und 12 festen Matt-Mustern (Matt finden und Matt verhindern). Filter „Drohung erkennen“: erst den Drohzug des Gegners selbst ziehen, dann abwehren.
 - **Warnungen:** 2 Niederlagen in Folge, Spielen nach 23 Uhr, Anzahl Partien heute (Ziel einstellbar, Standard höchstens 5).
 
 ## Aufs iPhone bringen (ohne eigenen Server)
