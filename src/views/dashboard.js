@@ -2,7 +2,7 @@
 import { h, fmtDate, RESULT_TEXT, emptyState, setChildren } from '../ui/dom.js';
 import { lineChart } from '../ui/charts.js';
 import { getSettings, getGames, getSummaries } from '../data/repo.js';
-import { todayStatus, annotateTilt, tiltStats, errorBlocks, trend, tenGameReview, timeStats } from '../analysis/stats.js';
+import { todayStatus, annotateTilt, tiltStats, errorBlocks, trend, tenGameReview, timeStats, playDayStats, timeControlStats } from '../analysis/stats.js';
 import { GROUPS, GROUP_ORDER, CATEGORIES } from '../analysis/categories.js';
 import { on, emit } from '../app.js';
 import { queue } from '../engine/queue.js';
@@ -45,6 +45,7 @@ function build({ s, all, filtered, asc, items }) {
     out.push(timeCard(items));
     out.push(repertoireCard(items));
   }
+  out.push(playDaysCard(asc, s.dailyLimit));
   out.push(tiltCard(asc));
   return out;
 }
@@ -224,6 +225,42 @@ function repertoireCard(items) {
       h('tbody', rows)) : null,
     h('p.muted.small', 'Nach Zug 10 = durchschnittliche Bewertung aus deiner Sicht. Plus heißt: Die Eröffnung lief gut, verloren wird später.'),
   );
+}
+
+function playDaysCard(all, limit) {
+  // Nur die letzten 60 Tage: alte Phasen (z. B. ein neues Konto mit vorläufigem Rating) verzerren sonst
+  const lastT = all.length ? all[all.length - 1].endTime : 0;
+  const asc = all.filter((g) => g.endTime >= lastT - 60 * 86400000);
+  const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
+  const tcs = new Set(asc.map((g) => g.timeClass));
+  const rows = [];
+  let ds = null;
+  if (limit) {
+    // Ratings pro Zeitklasse getrennt rechnen und dann addieren
+    for (const tc of tcs) {
+      const x = playDayStats(asc.filter((g) => g.timeClass === tc), limit);
+      if (!ds) ds = x;
+      else for (const k of ['many', 'few']) for (const f of ['days', 'games', 'delta']) ds[k][f] += x[k][f];
+    }
+  }
+  const tcRows = timeControlStats(asc).filter((x) => x.n >= 3);
+  if (ds && ds.many.days && ds.few.days) {
+    rows.push(h('div.kpis',
+      h(`div.kpi${ds.many.delta < 0 ? '.bad' : ''}`, h('div.kpi-value', signed(ds.many.delta)), h('div.kpi-label', `Rating an ${ds.many.days} Tagen mit mehr als ${limit} Partien (${ds.many.games} Partien)`)),
+      h(`div.kpi${ds.few.delta > 0 ? '.good' : ''}`, h('div.kpi-value', signed(ds.few.delta)), h('div.kpi-label', `Rating an ${ds.few.days} Tagen mit höchstens ${limit} Partien (${ds.few.games} Partien)`))));
+  }
+  if (tcRows.length > 1) {
+    rows.push(h('table.openings',
+      h('thead', h('tr', h('th', 'Bedenkzeit'), h('th.num', 'Partien'), h('th.num', 'Punkte'), h('th.num', 'Zeit verloren'))),
+      h('tbody', tcRows.map((x) => h('tr',
+        h('td', x.tc.replace('+', ' + ').replace(/^(\d+)$/, '$1 + 0').replace(/^(\d+)/, (m) => `${Math.round(+m / 60)} min`)),
+        h('td.num', String(x.n)),
+        h('td.num', `${Math.round((100 * x.points) / x.n)} %`),
+        h('td.num', String(x.timeouts)))))));
+  }
+  if (!rows.length) return null;
+  return h('section.card.compact', h('h3', 'Spieltage und Bedenkzeit'), h('p.muted.small', 'Letzte 60 Tage'), ...rows,
+    h('p.muted.small', 'Viele Partien an einem Tag und kurze Bedenkzeit kosten bei den meisten Spielern Punkte. Hier siehst du, wie es bei dir ist.'));
 }
 
 function tiltCard(asc) {

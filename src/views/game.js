@@ -79,7 +79,7 @@ function reviewCard(rep, game, replay) {
     h('table.review-table',
       h('thead', h('tr', h('th', ''), h('th.num', 'Du'), h('th.num', 'Gegner'))),
       h('tbody', rows)),
-    h('p.muted.small', 'Tippe auf eine Zeile, um zu deinen Zügen dieser Art zu springen. Die Bewertung rechnet mit Gewinnchancen: Ein Fehler bei +8 kostet weniger als bei 0,0.'));
+    h('p.muted.small', 'Tippe auf eine Zeile, um zu deinen Zügen dieser Art zu springen. Die Bewertung rechnet mit Gewinnchancen: Ein Fehler bei +8 kostet weniger als bei 0,0. Ähnlich wie bei Chess.com, aber nicht identisch: Chess.com rechnet mit einer eigenen, geheimen Formel und einer Eröffnungsdatenbank.'));
 }
 
 /** Plan-Momente: erst selbst denken, dann Auflösung mit Stellungs-Check und Engine-Plan. */

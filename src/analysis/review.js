@@ -99,8 +99,9 @@ export function reviewGame(moves, fens, evals) {
         const winBeforeOpp = i > 0 && evals[i - 1] ? winPct(cpFor(evals[i - 1], side)) : 50;
         // Brillant: Opfer, das die Engine bestätigt, und man stand vorher nicht schon klar auf Gewinn
         if (wb <= 85 && wa >= 50 && isSacrifice(fens[i], fens[i + 1], m)) k = 'brillant';
-        // Großartig: grober Fehler des Gegners, mit einem ruhigen Zug (kein Schlagen, keine Umwandlung) bestraft
-        else if (prevLoss >= 0.20 && wb >= 65 && winBeforeOpp <= 80 && !m.captured && !m.promotion && !m.san.includes('#')) k = 'grossartig';
+        // Großartig: Der Gegner hat aus einer offenen Stellung einen groben Fehler gemacht und du bestrafst ihn
+        // mit einem ruhigen Zug (kein Schlagen, keine Umwandlung, kein Matt). In völlig gewonnener Stellung nie.
+        else if (prevLoss >= 0.20 && winBeforeOpp <= 55 && wb >= 70 && wb <= 85 && !m.captured && !m.promotion && !m.san.includes('#')) k = 'grossartig';
         else if (i < 8) k = 'buch';
       }
     }

@@ -12,6 +12,8 @@ Persönliche Trainings-App für Chess.com-Partien. Lädt deine Partien automatis
 - **Partiebericht wie bei Chess.com:** Genauigkeit für beide Seiten und jeder Zug bewertet (Brillant, Großartig, Bester Zug, Ausgezeichnet, Gut, Buch, Ungenau, Fehler, Verpasst, Patzer). Berechnet über Gewinnwahrscheinlichkeit wie bei Lichess.
 - **Plan-Momente:** Pro Partie bis zu 2 ruhige Stellungen mit Stellungs-Check (Entwicklung, König, offene Linien, schwächste Figur, Vorposten, Schwächen) und dem Plan der Engine in Worten. Erst selbst nachdenken, dann Auflösung.
 - **Plan bauen:** Eigene Seite mit 5 Schritten zum Plan und typischen Plänen für das Repertoire.
+- **Endspiel-Matt üben:** Gegen Stockfish aus zufälligen Stellungen mattsetzen: Dame, Turm, zwei Türme (Treppenmatt), Dame und Turm, Übermacht. Mit Zugziel, Patt-Erkennung, Tipp, Zurück und Bilanz.
+- **Spieltage und Bedenkzeit:** Rating-Veränderung an Tagen über und unter dem Tageslimit, Ergebnisse je Bedenkzeit (letzte 60 Tage).
 - **Übersicht:** Rating-Verlauf, Fehler in 10er-Blöcken mit Trend, Hauptziel „unter 1 hingestellte Figur pro Partie“, Rückblick alle 10 Partien mit Fokus-Vorschlag, Bedenkzeit kritisch gegen ruhig, Tilt-Statistik.
 - **Puzzles** aus deinen Fehlern mit Spaced Repetition, Filter nach Kategorie, Trefferquote. Filter „Frühe Matts“ mit deinen Matt-Fehlern aus den ersten 15 Zügen und 12 festen Matt-Mustern (Matt finden und Matt verhindern). Filter „Drohung erkennen“: erst den Drohzug des Gegners selbst ziehen, dann abwehren.
 - **Warnungen:** 2 Niederlagen in Folge, Spielen nach 23 Uhr, Anzahl Partien heute (Ziel einstellbar, Standard höchstens 5).

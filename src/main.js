@@ -13,6 +13,7 @@ import * as puzzles from './views/puzzles.js';
 import * as rules from './views/rules.js';
 import * as settings from './views/settings.js';
 import * as plan from './views/plan.js';
+import * as endgame from './views/endgame.js';
 
 const routes = [
   { re: /^#?\/?$/, view: dashboard, tab: 'home' },
@@ -21,6 +22,7 @@ const routes = [
   { re: /^#\/puzzles$/, view: puzzles, tab: 'puzzles' },
   { re: /^#\/regeln$/, view: rules, tab: 'rules' },
   { re: /^#\/plan$/, view: plan, tab: 'rules' },
+  { re: /^#\/endspiel$/, view: endgame, tab: 'puzzles' },
   { re: /^#\/einstellungen$/, view: settings, tab: 'settings' },
 ];
 

@@ -138,3 +138,39 @@ export function timeStats(summaries) {
 }
 
 export { GROUP_ORDER };
+
+/**
+ * Rating-Veränderung je Spieltag, getrennt nach Tagen über und bis zum Tageslimit.
+ * asc: Partien aufsteigend nach Zeit (eine Zeitklasse, sonst mischen sich Ratings).
+ */
+export function playDayStats(asc, limit) {
+  const days = new Map();
+  let prev = null;
+  for (const g of asc) {
+    const k = playDay(startOf(g));
+    if (!days.has(k)) days.set(k, { n: 0, start: prev, end: null });
+    const d = days.get(k);
+    d.n++;
+    if (g.me && g.me.rating) { d.end = g.me.rating; prev = g.me.rating; }
+  }
+  const out = { many: { days: 0, games: 0, delta: 0 }, few: { days: 0, games: 0, delta: 0 } };
+  for (const d of days.values()) {
+    if (d.start == null || d.end == null) continue;
+    const b = limit && d.n > limit ? out.many : out.few;
+    b.days++; b.games += d.n; b.delta += d.end - d.start;
+  }
+  return out;
+}
+
+/** Ergebnisse je Bedenkzeit (z. B. "900+10"). */
+export function timeControlStats(games) {
+  const m = {};
+  for (const g of games) {
+    const k = g.timeControl || '?';
+    const x = (m[k] ||= { tc: k, n: 0, points: 0, timeouts: 0 });
+    x.n++;
+    x.points += g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0;
+    if (g.result === 'loss' && g.reason === 'timeout') x.timeouts++;
+  }
+  return Object.values(m).sort((a, b) => b.n - a.n);
+}

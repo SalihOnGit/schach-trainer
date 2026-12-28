@@ -40,6 +40,7 @@ export async function render(root) {
     const playArea = h('div');
     setChildren(root, 
       h('div.page-head', h('h2', 'Puzzles'), h('span.muted', `${due.length} fällig`)),
+      h('a.card.link-card', { href: '#/endspiel' }, h('strong', 'Endspiel-Matt üben'), h('span.muted.small', ' Dame, Turm, Treppenmatt, ohne Patt')),
       chips, playArea, statsCard(all));
     if (!due.length) {
       const next = pool.sort((a, b) => a.card.due - b.card.due)[0];
