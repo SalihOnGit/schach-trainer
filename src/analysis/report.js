@@ -11,7 +11,7 @@ import { checkRepertoire } from './repertoire.js';
 import { reviewGame } from './review.js';
 import { pickPlanMoments } from './plan.js';
 
-export const REPORT_VERSION = 8;
+export const REPORT_VERSION = 9;
 
 const REASONS = {
   checkmated: 'Matt', resigned: 'Aufgabe', timeout: 'Zeitüberschreitung', abandoned: 'Partie verlassen',
