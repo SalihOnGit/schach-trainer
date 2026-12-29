@@ -310,3 +310,7 @@ table.review-table tr.clickable { cursor: pointer; }
 .pad-x { padding: 0 4px; }
 
 .link-card { display: block; text-decoration: none; color: inherit; padding: 12px 16px; }
+
+/* Stark gespielt */
+.good-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; color: #fff; font-size: 0.8rem; font-weight: 700; margin-right: 8px; }
+.good-moment { border-color: #2f4a26; }

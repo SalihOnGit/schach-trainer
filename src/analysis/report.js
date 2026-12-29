@@ -10,8 +10,9 @@ import { tagSentence, betterSentence, questionSentence } from './explain.js';
 import { checkRepertoire } from './repertoire.js';
 import { reviewGame } from './review.js';
 import { pickPlanMoments } from './plan.js';
+import { findGoodMoves, pickHighlights } from './goodMoves.js';
 
-export const REPORT_VERSION = 9;
+export const REPORT_VERSION = 10;
 
 const REASONS = {
   checkmated: 'Matt', resigned: 'Aufgabe', timeout: 'Zeitüberschreitung', abandoned: 'Partie verlassen',
@@ -81,6 +82,10 @@ export function buildReport(game, raw) {
   let planMoments = [];
   try { planMoments = pickPlanMoments({ moves, fens, evals, my, series, ep: review.ep, cls: review.cls }); } catch (e) { console.warn('Plan-Momente', e); }
 
+  let good = { list: [], counts: {}, threatsSeen: 0 };
+  try { good = findGoodMoves({ moves, fens, evals, my, cls: review.cls, ep: review.ep, plies, evalTexts }); } catch (e) { console.warn('Starke Züge', e); }
+  const highlights = pickHighlights(good.list);
+
   const verdict = buildVerdict(game, series, evals, pg);
   const moments = pickMoments(errors, plies, fens, evalTexts, my);
   const repertoire = checkRepertoire(moves, my, losses, evalTexts, evals.map((e) => e && e.best), series);
@@ -124,6 +129,11 @@ export function buildReport(game, raw) {
     luckyWin: verdict.luckyWin,
     finalEval: verdict.finalText,
     accuracy: review.accuracy[my], oppAccuracy: review.accuracy[opp],
+    goodCounts: good.counts, goodTotal: good.list.length,
+    threatsSeen: good.threatsSeen,
+    threatsMissed: errors.filter((e) => e.tags.some((t) => t === 'drohung_angriff' || t === 'deckung_weg')).length,
+    critSlow: plies.filter((p) => p.mine && p.critical && p.seconds != null && p.ply > 1 && p.seconds >= FAST_SECONDS).length,
+    bestShare: (() => { const mine = plies.filter((p) => p.mine && p.cls && p.cls !== 'erzwungen' && p.cls !== 'buch'); return mine.length ? mine.filter((p) => ['brillant', 'grossartig', 'bester', 'ausgezeichnet'].includes(p.cls)).length / mine.length : null; })(),
     classCounts: review.counts[my], oppClassCounts: review.counts[opp],
     repertoireDeviation: repertoire && repertoire.harmful ? { moveNo: repertoire.moveNo, harmful: true } : null,
     opening: repertoire ? {
@@ -135,7 +145,7 @@ export function buildReport(game, raw) {
 
   return {
     version: REPORT_VERSION, gameId: game.id, depth: raw.depth,
-    plies, errors, moments, verdict, repertoire, puzzles, summary, planMoments,
+    plies, errors, moments, verdict, repertoire, puzzles, summary, planMoments, highlights,
     series, evalTexts, fens,
     bestMoves: evals.map((e) => e.best),
   };

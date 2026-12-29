@@ -10,6 +10,7 @@ Persönliche Trainings-App für Chess.com-Partien. Lädt deine Partien automatis
 - **Eröffnungen:** Punkte und Bewertung nach Zug 10 pro Eröffnung auf der Übersicht.
 - **Partie-Analyse:** Urteil, Bewertungskurve, Repertoire-Check (meldet nur Abweichungen, die Bewertung gekostet haben, obwohl ein Planzug am besten war), 3 bis 5 entscheidende Momente mit Pfeilen (grün = bester Zug, rot = dein Zug, gelb = Drohung), Tabelle der kritischen Züge, ganze Partie durchklicken.
 - **Partiebericht wie bei Chess.com:** Genauigkeit für beide Seiten und jeder Zug bewertet (Brillant, Großartig, Bester Zug, Ausgezeichnet, Gut, Buch, Ungenau, Fehler, Verpasst, Patzer). Berechnet über Gewinnwahrscheinlichkeit wie bei Lichess.
+- **Stark gespielt:** Pro Partie bis zu 3 Höhepunkte mit Brett und Erklärung: Matt gesetzt, Brillant, Großartig, Fehler bestraft, Taktik gefunden, Drohung erkannt, Regel 8 eingehalten. Auf der Übersicht die Karte „Deine Stärken“ mit Trend.
 - **Plan-Momente:** Pro Partie bis zu 2 ruhige Stellungen mit Stellungs-Check (Entwicklung, König, offene Linien, schwächste Figur, Vorposten, Schwächen) und dem Plan der Engine in Worten. Erst selbst nachdenken, dann Auflösung.
 - **Plan bauen:** Eigene Seite mit 5 Schritten zum Plan und typischen Plänen für das Repertoire.
 - **Endspiel-Matt üben:** Gegen Stockfish aus zufälligen Stellungen mattsetzen: Dame, Turm, zwei Türme (Treppenmatt), Dame und Turm, Übermacht. Mit Zugziel, Patt-Erkennung, Tipp, Zurück und Bilanz.

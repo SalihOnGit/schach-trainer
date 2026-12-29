@@ -12,6 +12,7 @@ import { FAST_SECONDS } from '../analysis/timing.js';
 import { queue } from '../engine/queue.js';
 import { MOVE_CLASSES, CLASS_ORDER } from '../analysis/review.js';
 import { PLAN_STEPS } from './plan.js';
+import { GOOD_KINDS, GOOD_ORDER } from '../analysis/goodMoves.js';
 import { on, navigate } from '../app.js';
 
 export async function render(root, id) {
@@ -28,6 +29,7 @@ export async function render(root, id) {
     if (!rep) parts.push(pendingCard(game));
     else {
       parts.push(verdictCard(rep));
+      if (rep.highlights) parts.push(goodSection(rep, game, boards, replay));
       if (rep.summary.accuracy != null) parts.push(reviewCard(rep, game, replay));
       parts.push(evalCard(rep, replay));
       if (rep.repertoire) parts.push(repertoireCard(rep.repertoire, replay));
@@ -80,6 +82,35 @@ function reviewCard(rep, game, replay) {
       h('thead', h('tr', h('th', ''), h('th.num', 'Du'), h('th.num', 'Gegner'))),
       h('tbody', rows)),
     h('p.muted.small', 'Tippe auf eine Zeile, um zu deinen Zügen dieser Art zu springen. Die Bewertung rechnet mit Gewinnchancen: Ein Fehler bei +8 kostet weniger als bei 0,0. Ähnlich wie bei Chess.com, aber nicht identisch: Chess.com rechnet mit einer eigenen, geheimen Formel und einer Eröffnungsdatenbank.'));
+}
+
+/** Stark gespielt: Höhepunkte der Partie, damit du siehst, was du richtig machst. */
+function goodSection(rep, game, boards, replay) {
+  const s = rep.summary;
+  const counts = s.goodCounts || {};
+  const sec = h('section', h('h3.section-title', 'Stark gespielt'));
+  const summaryLine = GOOD_ORDER.filter((k) => counts[k]).map((k) => `${counts[k]}× ${GOOD_KINDS[k].label}`).join(', ');
+  if (!rep.highlights.length) {
+    const share = s.bestShare != null ? Math.round(s.bestShare * 100) : null;
+    sec.appendChild(h('div.card', h('p', 'Diesmal kein besonderer Glanzmoment.'),
+      share != null ? h('p.muted.small', `Trotzdem: ${share} % deiner Züge waren Bester Zug oder Ausgezeichnet.`) : null));
+    return sec;
+  }
+  if (summaryLine) sec.appendChild(h('p.muted.small.pad-x', `In dieser Partie: ${summaryLine}.`));
+  for (const g of rep.highlights) {
+    const kind = GOOD_KINDS[g.kind];
+    const arrows = [{ uci: g.uci, kind: 'best' }];
+    if (g.threat) arrows.push({ uci: g.threat, kind: 'threat' });
+    const board = createBoard({ fen: g.fen, orientation: game.myColor, arrows });
+    boards.push(board);
+    sec.appendChild(h('article.card.moment.good-moment',
+      h('div.moment-head', h('span.good-icon', { style: { background: kind.color } }, kind.icon), h('strong', `Zug ${Math.floor(g.ply / 2) + 1}: ${kind.label}`)),
+      board.el,
+      legend([['green', 'dein Zug'], ...(g.threat ? [['yellow', 'Drohung des Gegners']] : [])]),
+      h('div.moment-text', h('p', g.sentence), h('p.muted.small', `Bewertung ${g.evalBefore} → ${g.evalAfter}`)),
+      h('button.btn.small.ghost', { onclick: () => replay.goto(g.ply + 1, true) }, 'In der Partie zeigen')));
+  }
+  return sec;
 }
 
 /** Plan-Momente: erst selbst denken, dann Auflösung mit Stellungs-Check und Engine-Plan. */
@@ -169,7 +200,8 @@ function verdictCard(rep) {
       h(`span.tag${rep.summary.blunders ? '.bad' : '.good'}`, `${rep.summary.blunders} grobe`),
       rep.summary.hung ? h('span.tag.bad', `${rep.summary.hung}× hingestellt`) : null,
       rep.summary.fastCritical ? h('span.tag.warn', `${rep.summary.fastCritical}× zu schnell`) : null,
-      v.luckyWin ? h('span.tag.lucky', 'Sieg durch Gegnerfehler') : null),
+      v.luckyWin ? h('span.tag.lucky', 'Sieg durch Gegnerfehler') : null,
+      rep.summary.goodTotal ? h('span.tag.good', `★ ${rep.summary.goodTotal} starke ${rep.summary.goodTotal === 1 ? 'Zug' : 'Züge'}`) : null),
   );
 }
 

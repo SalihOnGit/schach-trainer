@@ -37,6 +37,7 @@ function build({ s, all, filtered, asc, items }) {
   }
   out.push(analysisCard(filtered.length, items.length));
   if (items.length) out.push(kpiCard(items));
+  if (items.length) out.push(strengthsCard(items));
   out.push(ratingCard(asc, s));
   if (items.length) {
     const blocks = errorBlocks(items);
@@ -98,6 +99,44 @@ function kpiCard(items) {
       accuracyKpi(last)),
     h('p.muted.small', 'Hingestellt zählt Fehler aus Frage 1 und Frage 3, bei denen du Material verlierst.'),
   );
+}
+
+/** Was du schon gut machst: letzte 10 Partien im Vergleich zu den 10 davor. */
+function strengthsCard(items) {
+  const withGood = items.filter((i) => i.summary.goodCounts);
+  if (!withGood.length) return null;
+  const last = withGood.slice(-10);
+  const before = withGood.slice(-20, -10);
+  const metric = (arr) => {
+    if (!arr.length) return null;
+    const sum = (f) => arr.reduce((a, x) => a + (f(x.summary) || 0), 0);
+    const seen = sum((s) => s.threatsSeen), missed = sum((s) => s.threatsMissed);
+    const critN = sum((s) => s.critN), critSlow = sum((s) => s.critSlow);
+    const shares = arr.map((x) => x.summary.bestShare).filter((v) => v != null);
+    return {
+      threatRate: seen + missed ? seen / (seen + missed) : null, seen, missed,
+      punish: (sum((s) => s.goodCounts.bestraft) + sum((s) => s.goodCounts.taktik) + sum((s) => s.goodCounts.grossartig)) / arr.length,
+      rule8: critN ? critSlow / critN : null,
+      best: shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : null,
+    };
+  };
+  const a = metric(last), b = metric(before);
+  const pct = (v) => (v == null ? '–' : `${Math.round(v * 100)} %`);
+  const trend = (k) => {
+    if (!b || a[k] == null || b[k] == null) return null;
+    const d = a[k] - b[k];
+    if (Math.abs(d) < (k === 'punish' ? 0.2 : 0.03)) return h('span.muted.small', ' gleich');
+    return h(`span.small.${d > 0 ? 'good-text' : 'bad-text'}`, d > 0 ? ' ↑ besser' : ' ↓ schlechter');
+  };
+  return h('section.card',
+    h('h3', 'Deine Stärken'),
+    h('p.muted.small', `Letzte ${last.length} Partien${b ? ', verglichen mit den 10 davor' : ''}.`),
+    h('div.kpis',
+      h('div.kpi', h('div.kpi-value', pct(a.threatRate)), h('div.kpi-label', 'Drohungen erkannt (', String(a.seen), ' gesehen, ', String(a.missed), ' übersehen)', trend('threatRate'))),
+      h('div.kpi', h('div.kpi-value', a.punish.toFixed(1).replace('.', ',')), h('div.kpi-label', 'Taktiken und bestrafte Fehler pro Partie', trend('punish'))),
+      h('div.kpi', h('div.kpi-value', pct(a.rule8)), h('div.kpi-label', 'kritische Züge mit mindestens 20 Sekunden (Regel 8)', trend('rule8'))),
+      h('div.kpi', h('div.kpi-value', pct(a.best)), h('div.kpi-label', 'deiner Züge Bester Zug oder Ausgezeichnet', trend('best')))),
+    h('p.muted.small', 'In jeder Partie zeigt dir „Stark gespielt“ die Züge, die du richtig gut gemacht hast.'));
 }
 
 function accuracyKpi(last) {
